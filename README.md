@@ -55,9 +55,9 @@ ai-code-reviewer/
 
 ## Extending it
 
-- **More tools**: add a `search_codebase` tool (ripgrep) so the agent can
+<!-- - **More tools**: add a `search_codebase` tool (ripgrep) so the agent can
   check "is this function used elsewhere" instead of guessing. Register it
-  in `TOOLS` in `agent.py` — nothing else needs to change.
+  in `TOOLS` in `agent.py` — nothing else needs to change. -->
 - **Structured output**: swap the manual `json.loads` in `agent.py` for a
   proper tool-based structured output call so malformed JSON can't slip
   through silently.
