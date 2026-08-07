@@ -41,15 +41,16 @@ class GitHubClient:
         resp.raise_for_status()
         return resp.json()["head"]["sha"]
 
-    def post_review_comments(self, issues: list[dict]) -> None:
+    def post_review_comments(self, issues: list[dict], summary: str = "") -> None:
         """
-        Post a single PR review containing one inline comment per issue.
+        Post a single PR review: the summary as the top-level review body,
+        plus one inline comment per issue.
         `issues` items look like: {"file", "line", "severity", "comment"}
         """
+        body = summary or f"AI review found {len(issues)} item(s) to look at."
+
         if not issues:
-            self._post_summary_comment(
-                "AI review: no issues found in this diff."
-            )
+            self._post_summary_comment(body or "AI review: no issues found.")
             return
 
         comments = [
@@ -65,7 +66,7 @@ class GitHubClient:
         payload = {
             "commit_id": self.get_head_sha(),
             "event": "COMMENT",  # use "REQUEST_CHANGES" once you trust it more
-            "body": f"AI review found {len(issues)} item(s) to look at.",
+            "body": body,
             "comments": comments,
         }
         resp = self.session.post(url, json=payload)
