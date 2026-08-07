@@ -67,15 +67,27 @@ TOOLS = [run_linter, read_file]
 
 class ReviewState(TypedDict):
     diff: str                              # raw diff, set once at the start
+    changes_overview: str                  # plain "what this PR does" comment
     triage_notes: str                      # what triage decided to focus on
     messages: Annotated[list[AnyMessage], add_messages]
     findings: list[dict]                   # raw line-level issues
-    summary: str                           # PR-level verdict, set at the end
+    summary: str                           # PR-level risk verdict, set at the end
 
 
 # ---------------------------------------------------------------------------
 # Prompts
 # ---------------------------------------------------------------------------
+
+CHANGES_OVERVIEW_PROMPT = """You are writing a plain-language summary of what
+a PR changes, for teammates who haven't looked at the diff yet.
+
+Describe WHAT changed, not whether it's good or risky — that's handled
+elsewhere. Write 3-6 bullet points covering the key changes (new features,
+files touched and why, behavior changes, refactors). No verdict, no issues,
+no risk assessment — purely descriptive.
+
+Reply with plain text only (markdown bullets are fine), no JSON.
+"""
 
 TRIAGE_PROMPT = """You are triaging a git diff before a full code review.
 
@@ -149,6 +161,14 @@ def build_graph():
     llm = ChatAnthropic(model="claude-sonnet-4-6", temperature=0)
     llm_with_tools = llm.bind_tools(TOOLS)
 
+    # --- overview node: plain "what changed" comment, independent of triage ---
+    def changes_overview_node(state: ReviewState) -> dict:
+        response = llm.invoke([
+            SystemMessage(content=CHANGES_OVERVIEW_PROMPT),
+            HumanMessage(content=f"Diff:\n\n{state['diff']}"),
+        ])
+        return {"changes_overview": response.content}
+
     # --- triage node: filters/prioritizes before the loop starts ---
     def triage_node(state: ReviewState) -> dict:
         response = llm.invoke([
@@ -195,13 +215,15 @@ def build_graph():
         return {"summary": response.content}
 
     graph = StateGraph(ReviewState)
+    graph.add_node("changes_overview", changes_overview_node)
     graph.add_node("triage", triage_node)
     graph.add_node("agent", agent_node)
     graph.add_node("tools", ToolNode(TOOLS))
     graph.add_node("parse_findings", parse_findings_node)
     graph.add_node("summarize", summarize_node)
 
-    graph.set_entry_point("triage")
+    graph.set_entry_point("changes_overview")
+    graph.add_edge("changes_overview", "triage")
     graph.add_edge("triage", "agent")
     graph.add_conditional_edges(
         "agent", tools_condition,
@@ -220,7 +242,8 @@ _app = None
 def review_diff(diff_text: str) -> dict:
     """Run the full pipeline on a diff.
 
-    Returns: {"findings": [...], "summary": "...", "triage_notes": "..."}
+    Returns: {"findings": [...], "summary": "...", "triage_notes": "...",
+              "changes_overview": "..."}
     """
     global _app
     if _app is None:
@@ -228,6 +251,7 @@ def review_diff(diff_text: str) -> dict:
 
     initial_state: ReviewState = {
         "diff": diff_text,
+        "changes_overview": "",
         "triage_notes": "",
         "messages": [],
         "findings": [],
@@ -239,4 +263,5 @@ def review_diff(diff_text: str) -> dict:
         "findings": final_state["findings"],
         "summary": final_state["summary"],
         "triage_notes": final_state["triage_notes"],
+        "changes_overview": final_state["changes_overview"],
     }

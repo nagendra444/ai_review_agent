@@ -41,6 +41,15 @@ class GitHubClient:
         resp.raise_for_status()
         return resp.json()["head"]["sha"]
 
+    def post_changes_overview(self, overview: str) -> None:
+        """Post a plain 'what this PR changes' comment as its own top-level
+        PR comment — independent of the line-by-line review, so it shows
+        up even if there are zero issues to flag."""
+        if not overview.strip():
+            return
+        body = f"### What this PR changes\n\n{overview}"
+        self._post_summary_comment(body)
+
     def post_review_comments(self, issues: list[dict], summary: str = "") -> None:
         """
         Post a single PR review: the summary as the top-level review body,

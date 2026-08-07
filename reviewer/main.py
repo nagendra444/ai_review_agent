@@ -29,17 +29,24 @@ def main() -> int:
         print("Empty diff — nothing to review.")
         return 0
 
-    issues = review_diff(diff)
+    result = review_diff(diff)
+    issues = result["findings"]
+    summary = result["summary"]
+    overview = result["changes_overview"]
 
+    print(f"Changes overview:\n{overview}\n")
+    print(f"Triage notes:\n{result['triage_notes']}\n")
     print(f"Found {len(issues)} issue(s):")
     print(json.dumps(issues, indent=2))
+    print(f"\nSummary:\n{summary}")
 
     post = os.environ.get("POST_COMMENTS", "false").lower() == "true"
     if post:
         if client is None:
             client = from_env()
-        client.post_review_comments(issues)
-        print("Posted review comments to the PR.")
+        client.post_changes_overview(overview)
+        client.post_review_comments(issues, summary)
+        print("Posted changes overview and review comments to the PR.")
     else:
         print("POST_COMMENTS is false — dry run only, nothing posted.")
 

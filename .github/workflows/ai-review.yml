@@ -34,5 +34,5 @@ jobs:
           REPO: ${{ github.repository }}
           # Set to "true" once you trust the output; keep "false" while
           # validating so it only prints results instead of posting them.
-          POST_COMMENTS: "false"
+          POST_COMMENTS: "true"
         run: python -m reviewer.main
